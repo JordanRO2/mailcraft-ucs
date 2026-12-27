@@ -281,7 +281,8 @@ app's Send/Receive) delivers it.
 | `status` | whether the mailbox is open; while the window still opens it at launch, every other tool is answered "the mailbox is still opening" |
 | `screenshot`, `click`, `key`, `ui_inspect` | the window (with `--connect` only) |
 
-Everything else goes through `execute`: replying (`mail.reply`, `compose.set`, `compose.send`),
+Everything else goes through `execute`: replying (`mail.reply`, then `compose.type`, which writes above the signature and the quoted
+original, where the `body` of `compose.set` replaces them too, then `compose.send`),
 filing (`mail.move`, `mail.categorize`, `mail.archive`), rules (`rules.add`), the calendar
 (`calendar.new` with `recurrence`), contacts and tasks. `list_commands` gives each command's
 parameters. `rules.add` without `account` makes the rule for the account of the folder in view (with a

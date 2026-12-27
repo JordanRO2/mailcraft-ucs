@@ -72,11 +72,22 @@ fn agent_triages_mail_and_books_a_meeting() {
     let items = todo["items"].as_array().unwrap();
     assert!(items.iter().any(|t| t["kind"] == "task" && t["message"] == id), "{todo}");
     assert!(!items.iter().any(|t| t["kind"] == "message" && t["id"] == id), "{todo}");
-    // Reply through the commands a person would use.
-    tool(&mut s, "execute", json!({"command": "mail.reply", "params": {"id": id}}));
-    tool(&mut s, "execute", json!({"command": "compose.set", "params": {"body": "Thursday works. I'll bring a range."}}));
-    let sent = tool(&mut s, "execute", json!({"command": "compose.send"}));
+    // Reply as the server's instructions say: what is written goes above the signature and the
+    // quoted original, and both are sent (#3414).
+    let told = call(&mut s, 8, "initialize", json!({"protocolVersion": "2025-06-18"}))["result"]["instructions"].to_string();
+    let steps: Vec<_> =
+        ["execute mail.reply {id}", "execute compose.type {compose, text:", "execute compose.send {compose}"].iter().map(|x| told.find(x)).collect();
+    assert!(steps.iter().all(Option::is_some) && steps.is_sorted(), "{told}");
+    let compose = tool(&mut s, "execute", json!({"command": "mail.reply", "params": {"id": id}}))["compose"].clone();
+    tool(&mut s, "execute", json!({"command": "compose.type", "params": {"compose": compose, "text": "Thursday works.\nI'll bring a range."}}));
+    let sent = tool(&mut s, "execute", json!({"command": "compose.send", "params": {"compose": compose}}));
     let reply = tool(&mut s, "read_message", json!({"id": sent["id"]}));
+    let body = plain(&reply["body"]);
+    let parts: Vec<_> = ["Thursday works.\nI'll bring a range.", "Avery Quinn\nLumen Studio", "-----Original Message-----", "Atlas estimate"]
+        .iter()
+        .map(|x| body.find(x))
+        .collect();
+    assert!(parts[0] == Some(0) && parts.iter().all(Option::is_some) && parts.is_sorted(), "{body}");
     assert_eq!(plain(&reply["subject"]), "RE: Q4 roadmap review moved to Thursday");
     assert!(tool(&mut s, "read_message", json!({"id": id}))["answered"].as_bool().unwrap());
     // A new message, and a bad one that leaves nothing open.
